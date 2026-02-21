@@ -78,6 +78,14 @@
             Appuie pour parler
         </p>
 
+        <!-- Nouvelle section pour l'aide, cachée par défaut -->
+        <div id="help-options" class="hidden w-full mt-2">
+            <p class="text-sm text-gray-500 mb-2">Bloqué(e) ?</p>
+            <button onclick="revealAnswer()" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-2 px-6 rounded-xl shadow-md transition transform hover:scale-105">
+                Écouter la réponse 🎧
+            </button>
+        </div>
+
         <button id="next-btn" onclick="nextWord()" class="hidden w-full bg-green-500 hover:bg-green-600 text-white text-xl font-bold py-3 px-8 rounded-xl shadow-lg mt-4">
             NEXT ➡️
         </button>
@@ -169,6 +177,7 @@
             document.getElementById('feedback').innerText = "Appuie pour parler";
             document.getElementById('feedback').className = "text-2xl font-bold min-h-[40px] text-gray-400";
             document.getElementById('next-btn').classList.add('hidden');
+            document.getElementById('help-options').classList.add('hidden');
             document.getElementById('mic-btn').disabled = false;
             document.getElementById('mic-btn').style.opacity = "1";
         }
@@ -208,6 +217,7 @@
             } else {
                 feedbackEl.innerText = "TRY AGAIN ! 🎤";
                 feedbackEl.className = "text-2xl font-bold min-h-[40px] text-blue-500";
+                document.getElementById('help-options').classList.remove('hidden');
             }
         }
 
@@ -215,6 +225,7 @@
             document.getElementById('mic-btn').disabled = true;
             document.getElementById('mic-btn').style.opacity = "0.5";
             document.getElementById('next-btn').classList.remove('hidden');
+            document.getElementById('help-options').classList.add('hidden');
             
             // Lancer quelques confettis pour la bonne réponse !
             confetti({
@@ -223,6 +234,26 @@
                 origin: { y: 0.8 },
                 colors: ['#4ade80', '#3b82f6', '#facc15']
             });
+        }
+
+        function revealAnswer() {
+            const targetWord = vocabulary[currentIndex].word;
+            
+            // Synthèse vocale pour lire la réponse à voix haute
+            const utterance = new SpeechSynthesisUtterance(targetWord);
+            utterance.lang = 'en-US';
+            window.speechSynthesis.speak(utterance);
+
+            // Affichage d'un message SANS le mot écrit
+            const feedbackEl = document.getElementById('feedback');
+            feedbackEl.innerText = "Écoute bien ! 🎧";
+            feedbackEl.className = "text-2xl font-bold min-h-[40px] text-purple-500";
+
+            // Mise à jour de l'interface (micro bloqué, pas de point accordé)
+            document.getElementById('help-options').classList.add('hidden');
+            document.getElementById('mic-btn').disabled = true;
+            document.getElementById('mic-btn').style.opacity = "0.5";
+            document.getElementById('next-btn').classList.remove('hidden');
         }
 
         function nextWord() {
