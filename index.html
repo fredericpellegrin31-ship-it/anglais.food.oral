@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Food Challenge - Spécial Oral</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap');
+        
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #00b4db 0%, #0083b0 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 2rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+
+        .voice-btn {
+            transition: all 0.2s ease;
+        }
+        
+        .voice-btn:active {
+            transform: scale(0.95);
+        }
+
+        .pulse-animation {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.5); }
+            70% { box-shadow: 0 0 0 15px rgba(59, 130, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="glass-card w-full max-w-md p-8 text-center space-y-6">
+        <h1 class="text-4xl font-bold text-gray-800 mb-2">The Food Challenge</h1>
+        <p class="text-xl text-gray-600">Spécial Oral 🇬🇧</p>
+        <div class="text-6xl mb-6">🍽️</div>
+        <p class="text-gray-600 mb-8">Appuie sur le micro et prononce le mot en anglais pour chaque image !</p>
+        <button onclick="startGame()" class="w-full bg-blue-500 hover:bg-blue-600 text-white text-xl font-bold py-4 px-8 rounded-xl shadow-lg transform transition hover:-translate-y-1">
+            START !
+        </button>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="glass-card w-full max-w-md p-8 text-center space-y-6 hidden">
+        <div class="flex justify-between items-center mb-4">
+            <span class="text-lg font-semibold text-gray-600">Score: <span id="score" class="text-blue-500">0</span></span>
+            <span class="text-lg font-semibold text-gray-600"><span id="current-word-index">1</span>/<span id="total-words">8</span></span>
+        </div>
+        
+        <!-- Affichage de l'image -->
+        <div class="flex justify-center items-center h-48 mb-6">
+            <img id="word-image" src="" alt="Food vocabulary" class="max-h-full max-w-full object-contain drop-shadow-md">
+        </div>
+
+        <button id="mic-btn" onclick="toggleListening()" class="voice-btn bg-gray-100 hover:bg-gray-200 text-6xl w-32 h-32 rounded-full mx-auto flex items-center justify-center shadow-inner border-4 border-gray-200">
+            🎤
+        </button>
+
+        <p id="feedback" class="text-2xl font-bold min-h-[40px] text-gray-400">
+            Appuie pour parler
+        </p>
+
+        <button id="next-btn" onclick="nextWord()" class="hidden w-full bg-green-500 hover:bg-green-600 text-white text-xl font-bold py-3 px-8 rounded-xl shadow-lg mt-4">
+            NEXT ➡️
+        </button>
+    </div>
+
+    <!-- End Screen -->
+    <div id="end-screen" class="glass-card w-full max-w-md p-8 text-center space-y-6 hidden">
+        <h2 id="end-title" class="text-4xl font-bold text-gray-800"></h2>
+        <div id="trophy" class="text-6xl my-4"></div>
+        <p id="final-result" class="text-2xl font-bold text-blue-500"></p>
+        <p id="rank-message" class="text-lg text-gray-600 mb-8"></p>
+        <button onclick="location.reload()" class="w-full bg-blue-500 hover:bg-blue-600 text-white text-xl font-bold py-4 px-8 rounded-xl shadow-lg">
+            PLAY AGAIN 🔄
+        </button>
+    </div>
+
+    <script>
+        // Le nouveau vocabulaire relié aux noms exacts de tes fichiers images
+        const vocabulary = [
+            { word: "chicken", image: "chicken.png" },
+            { word: "fish", image: "fish.png" },
+            { word: "ice cream", image: "ice cream.png" },
+            { word: "roast beef", image: "roast beef.png" },
+            { word: "soup", image: "soup.png" },
+            { word: "spaghetti", image: "spaghetti.png" },
+            { word: "string beans", image: "string beans.png" },
+            { word: "water", image: "water.png" }
+        ];
+
+        let currentIndex = 0;
+        let score = 0;
+        let isListening = false;
+        
+        // Initialisation de la reconnaissance vocale
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.continuous = false;
+            recognition.lang = 'en-US'; // Reconnaissance en anglais
+            recognition.interimResults = false;
+
+            recognition.onstart = function() {
+                isListening = true;
+                const micBtn = document.getElementById('mic-btn');
+                micBtn.classList.add('pulse-animation', 'border-blue-500', 'bg-blue-50');
+                micBtn.classList.remove('border-gray-200', 'bg-gray-100');
+                document.getElementById('feedback').innerText = "J'écoute... 👂";
+                document.getElementById('feedback').className = "text-2xl font-bold min-h-[40px] text-blue-500";
+            };
+
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript.toLowerCase();
+                checkAnswer(transcript);
+            };
+
+            recognition.onerror = function(event) {
+                isListening = false;
+                resetMicButton();
+                document.getElementById('feedback').innerText = "Erreur micro. Réessaie !";
+                document.getElementById('feedback').className = "text-xl font-bold min-h-[40px] text-red-500";
+            };
+
+            recognition.onend = function() {
+                isListening = false;
+                resetMicButton();
+            };
+        } else {
+            alert("Ton navigateur ne supporte pas la reconnaissance vocale. Utilise Google Chrome, Edge ou Safari.");
+        }
+
+        function startGame() {
+            // Mélanger les mots pour que les parties soient toujours différentes
+            vocabulary.sort(() => Math.random() - 0.5);
+            
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            document.getElementById('total-words').innerText = vocabulary.length;
+            loadWord();
+        }
+
+        function loadWord() {
+            const currentItem = vocabulary[currentIndex];
+            // On charge la nouvelle image
+            document.getElementById('word-image').src = currentItem.image;
+            document.getElementById('current-word-index').innerText = currentIndex + 1;
+            
+            document.getElementById('feedback').innerText = "Appuie pour parler";
+            document.getElementById('feedback').className = "text-2xl font-bold min-h-[40px] text-gray-400";
+            document.getElementById('next-btn').classList.add('hidden');
+            document.getElementById('mic-btn').disabled = false;
+            document.getElementById('mic-btn').style.opacity = "1";
+        }
+
+        function toggleListening() {
+            if (!recognition) return;
+            
+            if (isListening) {
+                recognition.stop();
+            } else {
+                try {
+                    recognition.start();
+                } catch (e) {
+                    console.error("Erreur de démarrage micro:", e);
+                }
+            }
+        }
+
+        function resetMicButton() {
+            const micBtn = document.getElementById('mic-btn');
+            micBtn.classList.remove('pulse-animation', 'border-blue-500', 'bg-blue-50');
+            micBtn.classList.add('border-gray-200', 'bg-gray-100');
+        }
+
+        function checkAnswer(transcript) {
+            // Enlever la ponctuation pour éviter les erreurs de correspondance
+            const normalizedTranscript = transcript.replace(/[.,!?]/g, '').trim();
+            const targetWord = vocabulary[currentIndex].word.toLowerCase();
+            const feedbackEl = document.getElementById('feedback');
+
+            if (normalizedTranscript.includes(targetWord)) {
+                feedbackEl.innerText = "EXCELLENT ! 🎉";
+                feedbackEl.className = "text-3xl font-bold min-h-[40px] text-green-500 animate-bounce";
+                score++;
+                document.getElementById('score').innerText = score;
+                wordSuccess();
+            } else {
+                feedbackEl.innerText = "TRY AGAIN ! 🎤";
+                feedbackEl.className = "text-2xl font-bold min-h-[40px] text-blue-500";
+            }
+        }
+
+        function wordSuccess() {
+            document.getElementById('mic-btn').disabled = true;
+            document.getElementById('mic-btn').style.opacity = "0.5";
+            document.getElementById('next-btn').classList.remove('hidden');
+            
+            // Lancer quelques confettis pour la bonne réponse !
+            confetti({
+                particleCount: 50,
+                spread: 60,
+                origin: { y: 0.8 },
+                colors: ['#4ade80', '#3b82f6', '#facc15']
+            });
+        }
+
+        function nextWord() {
+            currentIndex++;
+            if (currentIndex < vocabulary.length) {
+                loadWord();
+            } else {
+                endGame();
+            }
+        }
+
+        function endGame() {
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.remove('hidden');
+            document.getElementById('final-result').innerText = `Tu as obtenu ${score} étoiles gourmandes ! ⭐`;
+            
+            let rank = "";
+            let trophy = "🍽️";
+            let title = "Bravo !";
+
+            // Adaptation des messages de fin pour la nourriture (score max = 8 car 8 images)
+            if (score === 8) { 
+                title = "Perfect! 👨‍🍳";
+                rank = "Tu es un véritable chef étoilé !"; 
+                trophy = "🏆"; 
+            } else if (score >= 4) { 
+                title = "Very Good! 🍔";
+                rank = "Tu connais bien ton vocabulaire !"; 
+                trophy = "🌟"; 
+            } else { 
+                title = "Keep going! 💪";
+                rank = "Encore un peu d'entraînement !"; 
+                trophy = "🍎"; 
+            }
+            
+            document.getElementById('end-title').innerText = title;
+            document.getElementById('rank-message').innerText = rank;
+            document.getElementById('trophy').innerText = trophy;
+
+            // Grand feu d'artifice de confettis !
+            confetti({
+                particleCount: 150,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
+        }
+    </script>
+</body>
+</html>
